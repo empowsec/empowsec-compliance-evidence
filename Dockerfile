@@ -5,13 +5,11 @@
 #   docker run --rm -e EMPOWSEC_API_KEY -v "$PWD/evidence:/data" empowsec-evidence collect --period last-month --output /data
 
 FROM python:3.13-slim AS build
-ARG EMPOWSEC_PYTHON_REF=v0.1.0
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/${EMPOWSEC_PYTHON_REF}.tar.gz" \
  && /opt/venv/bin/pip install ".[s3,gdrive]"
 
 FROM python:3.13-slim

@@ -96,11 +96,10 @@ Python 3.10 or newer.
 pip install empowsec-compliance-evidence            # once it is on PyPI
 ```
 
-Until then, install the API client and the tool from GitHub:
+Until then, install it from GitHub (the API client comes from PyPI):
 
 ```bash
 pip install \
-  "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz" \
   "empowsec-compliance-evidence @ https://github.com/empowsec/empowsec-compliance-evidence/archive/refs/tags/v0.1.0.tar.gz"
 ```
 
@@ -328,7 +327,6 @@ EmpowSec support at <https://empowsec.com>.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz"
 pip install -e . --group dev
 pytest --cov          # offline: the EmpowSec API, Microsoft Graph and Google Drive are mocked, S3 is stubbed
 ruff check . && ruff format --check . && mypy

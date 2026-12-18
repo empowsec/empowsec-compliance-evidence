@@ -7,7 +7,6 @@
 
         py -3.13 -m venv C:\EmpowSec\venv
         C:\EmpowSec\venv\Scripts\pip install `
-            "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz" `
             "empowsec-compliance-evidence @ https://github.com/empowsec/empowsec-compliance-evidence/archive/refs/tags/v0.1.0.tar.gz"
         Copy-Item .\Invoke-EvidenceCollection.ps1 C:\EmpowSec\
 

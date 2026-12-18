@@ -90,4 +90,4 @@ docker run --rm \
 `-e NAME` without a value passes the variable from the host environment, so secrets do not appear in the
 command line. In Kubernetes, run it as a `CronJob` with the variables from a `Secret` and
 `securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true }` (mount a volume or `emptyDir` at
-`/data`). The image's build argument `EMPOWSEC_PYTHON_REF` selects the API client release.
+`/data`).

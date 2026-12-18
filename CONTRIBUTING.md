@@ -14,7 +14,6 @@ Thank you for helping. Bug reports, fixes, new destinations and documentation im
 ```bash
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz"
 pip install -e . --group dev
 ```
 

@@ -5,7 +5,6 @@
 #   useradd --system --create-home --home-dir /var/lib/empowsec-evidence evidence
 #   python3 -m venv /opt/empowsec-evidence/venv
 #   /opt/empowsec-evidence/venv/bin/pip install \
-#     "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz" \
 #     "empowsec-compliance-evidence @ https://github.com/empowsec/empowsec-compliance-evidence/archive/refs/tags/v0.1.0.tar.gz"
 #   install -m 0750 -o root -g evidence run-evidence.sh /opt/empowsec-evidence/run-evidence.sh
 #   install -m 0640 -o root -g evidence /dev/null /etc/empowsec-evidence.env   # then edit it, see below
