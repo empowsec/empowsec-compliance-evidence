@@ -1,0 +1,6 @@
+# /etc/cron.d/empowsec-evidence: collect EmpowSec audit evidence on a schedule.
+# Times are the server's local time; the periods themselves are UTC calendar periods.
+#
+# m  h  dom mon       dow user      command
+15   6  2   *         *   evidence  /opt/empowsec-evidence/run-evidence.sh last-month
+45   6  2   1,4,7,10  *   evidence  /opt/empowsec-evidence/run-evidence.sh last-quarter

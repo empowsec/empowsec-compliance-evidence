@@ -1,0 +1,65 @@
+# Copy to .github/workflows/compliance-evidence.yml in a PRIVATE repository of your organization.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   EMPOWSEC_API_KEY                         Company API key (csk_...) with reports:read, governance:read,
+#                                            governance:write
+#   EMPOWSEC_EVIDENCE_GRAPH_TENANT_ID        only for a SharePoint/OneDrive destination
+#   EMPOWSEC_EVIDENCE_GRAPH_CLIENT_ID        "
+#   EMPOWSEC_EVIDENCE_GRAPH_CLIENT_SECRET    "
+# Variables:
+#   EVIDENCE_DESTINATION                     optional, for example sharepoint://example.sharepoint.com/sites/Compliance/EmpowSec
+#
+# Without a destination the evidence is kept as a workflow artifact (90 days).
+name: Compliance evidence
+
+on:
+  schedule:
+    - cron: "15 6 2 * *"          # 06:15 UTC on the 2nd of every month
+  workflow_dispatch:
+    inputs:
+      period:
+        description: "Period: last-month, last-quarter, 2026-Q4, 2026-11 ..."
+        default: last-month
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "empowsec @ https://github.com/empowsec/empowsec-python/archive/refs/tags/v0.1.0.tar.gz" \
+            "empowsec-compliance-evidence @ https://github.com/empowsec/empowsec-compliance-evidence/archive/refs/tags/v0.1.0.tar.gz"
+
+      - name: Collect
+        env:
+          PERIOD: ${{ inputs.period || 'last-month' }}
+          DESTINATION: ${{ vars.EVIDENCE_DESTINATION }}
+          EMPOWSEC_API_KEY: ${{ secrets.EMPOWSEC_API_KEY }}
+          EMPOWSEC_EVIDENCE_GRAPH_TENANT_ID: ${{ secrets.EMPOWSEC_EVIDENCE_GRAPH_TENANT_ID }}
+          EMPOWSEC_EVIDENCE_GRAPH_CLIENT_ID: ${{ secrets.EMPOWSEC_EVIDENCE_GRAPH_CLIENT_ID }}
+          EMPOWSEC_EVIDENCE_GRAPH_CLIENT_SECRET: ${{ secrets.EMPOWSEC_EVIDENCE_GRAPH_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          set -eu
+          args=(--period "$PERIOD" --output evidence)
+          if [ -n "$DESTINATION" ]; then args+=(--dest "$DESTINATION"); fi
+          empowsec-evidence collect "${args[@]}"
+
+      - name: Keep as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: empowsec-evidence-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 90
