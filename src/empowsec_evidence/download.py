@@ -1,60 +1,54 @@
 """Download the file of an evidence export (``companyDownloadEvidenceExport``) and check its checksum.
 
-The ``empowsec`` client 0.1 has no method for this operation yet, so the request goes through the client's
-own transport: the same credential (API key or OAuth token), timeouts, retries on 429/5xx honouring
-``Retry-After`` and error classes as every other call. The transport decodes the JSON answer; the exact
-bytes for the checksum come from the response itself, which the :class:`RequestRecorder` captures.
+The request goes through ``client.governance.exports.download()`` of the ``empowsec`` client: the same
+credential (API key or OAuth token), timeouts, retries on 429/5xx honouring ``Retry-After`` and error
+classes as every other call. It returns the exact bytes received with the ``X-EmpowSec-Checksum-SHA256``
+header; :func:`check_export` compares their SHA-256 with that header and with the export list.
 """
 
 from __future__ import annotations
 
-import hashlib
-import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Literal
 
-from empowsec import APIError, CompanyClient
-from empowsec._operations import Operation
+from empowsec import ChecksumMismatchError, CompanyClient, EvidenceExportFile
+from empowsec.downloads import CHECKSUM_HEADER
 
-from .operations import USED_OPERATIONS
-from .recorder import RequestRecorder
-
-__all__ = ["CHECKSUM_HEADER", "DOWNLOAD_OPERATION_ID", "DownloadedExport", "download_export"]
+__all__ = ["CHECKSUM_HEADER", "DOWNLOAD_OPERATION_ID", "ExportCheck", "check_export", "download_export"]
 
 DOWNLOAD_OPERATION_ID = "companyDownloadEvidenceExport"
-CHECKSUM_HEADER = "X-EmpowSec-Checksum-SHA256"
-
-_used = USED_OPERATIONS[DOWNLOAD_OPERATION_ID]
-_OPERATION = Operation(DOWNLOAD_OPERATION_ID, "GET", _used.path, _used.scopes)
-_FILENAME = re.compile(r'filename="?(empowsec-evidence-export-\d+-\d{4}-\d{2}-\d{2}\.json)"?(?:;|$)')
 
 
 @dataclass(frozen=True)
-class DownloadedExport:
-    content: bytes
-    """The body as received (after any content decoding), byte for byte."""
+class ExportCheck:
+    """The result of comparing a downloaded export with its checksums."""
+
+    status: Literal["verified", "unverified", "checksum_mismatch"]
     sha256: str
-    """SHA-256 (hex) of :attr:`content`."""
+    """SHA-256 (hex) of the downloaded bytes."""
     header_checksum: str | None
     """The ``X-EmpowSec-Checksum-SHA256`` header, lower-cased."""
-    filename: str | None
-    """The file name of ``Content-Disposition``, when it has the documented form."""
+    listed_checksum: str | None
+    """``checksum_sha256`` of the export in the export list, lower-cased."""
 
 
-def download_export(client: CompanyClient, recorder: RequestRecorder, export_id: Any) -> DownloadedExport:
+def download_export(client: CompanyClient, export_id: int) -> EvidenceExportFile:
     """GET the export file. Raises the client's :class:`empowsec.APIError` subclasses on error answers."""
-    transport = client._transport  # the client's own transport, until it has a method for this
-    with recorder.capture() as responses:
-        transport.request(_OPERATION, path_params={"export": export_id})
-    response = next((item for item in reversed(responses) if item.is_success), None)
-    if response is None:  # pragma: no cover - the transport returns only after a success
-        raise APIError("The export download returned no successful response.", status_code=0)
-    content = response.content
-    header = response.headers.get(CHECKSUM_HEADER)
-    match = _FILENAME.search(response.headers.get("Content-Disposition", ""))
-    return DownloadedExport(
-        content=content,
-        sha256=hashlib.sha256(content).hexdigest(),
-        header_checksum=header.strip().lower() if header else None,
-        filename=match.group(1) if match else None,
-    )
+    return client.governance.exports.download(export_id)
+
+
+def check_export(file: EvidenceExportFile, listed_checksum: object) -> ExportCheck:
+    """Compare the file's SHA-256 with the response header and with the checksum of the export list.
+
+    ``verified`` needs at least one of them and every one present to match; ``unverified`` means neither
+    was available.
+    """
+    listed = listed_checksum.strip().lower() if isinstance(listed_checksum, str) and listed_checksum.strip() else None
+    try:
+        file.verify(listed)
+    except ChecksumMismatchError as exc:
+        status: Literal["unverified", "checksum_mismatch"] = (
+            "unverified" if exc.expected is None else "checksum_mismatch"
+        )
+        return ExportCheck(status, exc.actual, file.checksum_sha256, listed)
+    return ExportCheck("verified", file.sha256, file.checksum_sha256, listed)

@@ -10,7 +10,8 @@ All notable changes are documented here. The format follows
 
 - `empowsec-evidence collect --period ...`: training, e-mail/SMS/voice phishing and (opt-in) risk score
   reports; compliance packs, per-control evidence, governance report, governance evidence events and
-  SIEM connector health; an evidence export, waited for until `ready`, then downloaded and kept only if
+  SIEM connector health; an evidence export, waited for until `ready`, then downloaded (with the
+  `empowsec` client's `governance.exports.download()`) and kept only if
   the SHA-256 of the body matches the `X-EmpowSec-Checksum-SHA256` header and the export list (clear
   messages for `EXPORT_NOT_READY`, `EXPORT_EXPIRED`, `EXPORT_FILE_UNAVAILABLE` and `NOT_FOUND`).
 - Built against EmpowSec API description 1.4.0 (`spec/empowsec-api.yaml`).

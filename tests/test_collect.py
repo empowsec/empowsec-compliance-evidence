@@ -15,7 +15,7 @@ from empowsec import CompanyClient
 
 from conftest import BASE_URL, CAPABILITY_403, C, FakeApi, FakeTime, MakeCollector, forbidden
 from empowsec_evidence.collector import CollectionError
-from empowsec_evidence.download import download_export
+from empowsec_evidence.download import check_export, download_export
 from empowsec_evidence.manifest import verify_run
 from empowsec_evidence.recorder import RequestRecorder
 from spec_helpers import example
@@ -307,13 +307,14 @@ def test_download_uses_the_client_credential_and_retries(api: FakeApi, recorder:
         http_client=recorder.http_client(),
         max_retries=1,
     ) as client:
-        downloaded = download_export(client, recorder, 16)
+        downloaded = download_export(client, 16)
 
     assert token.called
     assert api.download.call_count == 2
     assert api.download.calls.last.request.headers["Authorization"] == "Bearer tok_EXAMPLE"
     assert downloaded.content == api.download_body
-    assert downloaded.sha256 == downloaded.header_checksum == api.body_sha256
+    assert downloaded.sha256 == downloaded.checksum_sha256 == api.body_sha256
+    assert check_export(downloaded, api.body_sha256.upper()).status == "verified"
     assert downloaded.filename == "empowsec-evidence-export-16-2026-12-18.json"
     assert [call.status for call in recorder.calls if call.url.endswith("/download")] == [503, 200]
 

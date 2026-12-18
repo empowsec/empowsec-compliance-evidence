@@ -33,7 +33,7 @@ from empowsec import (
 )
 
 from . import __version__
-from .download import CHECKSUM_HEADER, DOWNLOAD_OPERATION_ID, download_export
+from .download import CHECKSUM_HEADER, DOWNLOAD_OPERATION_ID, check_export, download_export
 from .files import RunWriter, flatten, safe_name, table_rows
 from .manifest import MANIFEST_SCHEMA, write_manifest
 from .periods import Period, Window, api_datetime
@@ -671,7 +671,7 @@ class Collector:
         try:
             with self._call(DOWNLOAD_OPERATION_ID, governance=True):
                 try:
-                    downloaded = download_export(self.client, self.recorder, export_id)
+                    downloaded = download_export(self.client, export_id)
                 except APIError as exc:
                     explanation = EXPORT_DOWNLOAD_ERRORS.get(exc.code or "")
                     if explanation is None:
@@ -680,27 +680,25 @@ class Collector:
         except _SectionError as exc:
             return {"status": "failed", "error": str(exc)}, exc
 
-        listed = record.get("checksum_sha256")
-        listed = listed.strip().lower() if isinstance(listed, str) and listed.strip() else None
+        check = check_export(downloaded, record.get("checksum_sha256"))
         result: dict[str, Any] = {
-            "sha256": downloaded.sha256,
+            "sha256": check.sha256,
             "size": len(downloaded.content),
-            "header_checksum": downloaded.header_checksum,
-            "listed_checksum": listed,
+            "header_checksum": check.header_checksum,
+            "listed_checksum": check.listed_checksum,
         }
-        expected = [value for value in (downloaded.header_checksum, listed) if value is not None]
-        if not expected:
+        if check.status == "unverified":
             message = (
                 f"Evidence export {export_id} was downloaded, but neither the {CHECKSUM_HEADER} header nor the "
                 "export list gave a checksum to check it against. The file was not kept."
             )
             return {**result, "status": "unverified", "error": message}, _SectionError(message)
-        if any(value != downloaded.sha256 for value in expected):
+        if check.status == "checksum_mismatch":
             message = (
                 f"CHECKSUM MISMATCH for evidence export {export_id}: the downloaded file has SHA-256 "
-                f"{downloaded.sha256}, but the {CHECKSUM_HEADER} header says {downloaded.header_checksum or '-'} "
-                f"and the export list says {listed or '-'}. The file was not kept. Run again; if it happens "
-                "again, contact EmpowSec support."
+                f"{check.sha256}, but the {CHECKSUM_HEADER} header says {check.header_checksum or '-'} "
+                f"and the export list says {check.listed_checksum or '-'}. The file was not kept. Run again; if it "
+                "happens again, contact EmpowSec support."
             )
             logger.error("%s", message)
             return {**result, "status": "checksum_mismatch", "error": message}, _SectionError(message)

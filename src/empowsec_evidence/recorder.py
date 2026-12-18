@@ -49,7 +49,6 @@ class RequestRecorder:
     def __init__(self) -> None:
         self.calls: list[ApiCall] = []
         self._operation: str | None = None
-        self._captures: list[list[httpx.Response]] = []
 
     @contextmanager
     def operation(self, operation_id: str) -> Iterator[None]:
@@ -59,16 +58,6 @@ class RequestRecorder:
             yield
         finally:
             self._operation = previous
-
-    @contextmanager
-    def capture(self) -> Iterator[list[httpx.Response]]:
-        """Collect the responses received inside the block (their bodies are read once the call returns)."""
-        responses: list[httpx.Response] = []
-        self._captures.append(responses)
-        try:
-            yield responses
-        finally:
-            self._captures.remove(responses)
 
     def _on_request(self, request: httpx.Request) -> None:
         request.extensions[_STARTED] = (time.monotonic(), dt.datetime.now(dt.timezone.utc))
@@ -92,8 +81,6 @@ class RequestRecorder:
                 duration_ms=int((time.monotonic() - monotonic_start) * 1000),
             )
         )
-        for responses in self._captures:
-            responses.append(response)
 
     def http_client(self, timeout: float = 60.0) -> httpx.Client:
         """An ``httpx`` client for :class:`empowsec.CompanyClient`: TLS verification on, no redirects."""
