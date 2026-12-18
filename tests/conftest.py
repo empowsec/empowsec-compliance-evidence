@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -59,6 +60,14 @@ class FakeApi:
     """Status of the created export in successive list answers (the last one repeats)."""
     evidence_pages: list[list[dict[str, Any]]] | None = None
     control_links: list[dict[str, Any]] | None = None
+    download_body: bytes = field(
+        default_factory=lambda: (json.dumps(example("companyDownloadEvidenceExport"), indent=2) + "\n").encode()
+    )
+    """The export file the download answers with."""
+    download_checksum: str | None = None
+    """The X-EmpowSec-Checksum-SHA256 header (default: the SHA-256 of the body; empty string: no header)."""
+    listed_checksum: str | None = None
+    """``checksum_sha256`` of the export in the list (default: the SHA-256 of the body)."""
     list_calls: int = 0
     evidence_calls: int = 0
 
@@ -89,6 +98,24 @@ class FakeApi:
             )
         )
         self.export_list = router.get(f"{C}/governance/evidence-exports").mock(side_effect=self._exports)
+        self.download = router.get(path__regex=rf"{C}/governance/evidence-exports/(?P<export>\d+)/download").mock(
+            side_effect=self._download
+        )
+
+    @property
+    def body_sha256(self) -> str:
+        return hashlib.sha256(self.download_body).hexdigest()
+
+    def _download(self, request: httpx.Request, export: str) -> httpx.Response:
+        headers = {
+            "Content-Type": "application/json",
+            "Content-Disposition": f"attachment; filename=empowsec-evidence-export-{export}-2026-12-18.json",
+            "Cache-Control": "no-store, private",
+        }
+        checksum = self.body_sha256 if self.download_checksum is None else self.download_checksum
+        if checksum:
+            headers["X-EmpowSec-Checksum-SHA256"] = checksum
+        return httpx.Response(200, content=self.download_body, headers=headers)
 
     def _control(self, request: httpx.Request, control: str) -> httpx.Response:
         body = example("companyGetControlEvidence")
@@ -108,7 +135,13 @@ class FakeApi:
         self.list_calls += 1
         status = self.export_statuses[min(self.list_calls - 1, len(self.export_statuses) - 1)]
         listed = example("companyListEvidenceExports")["data"]
-        created = {**listed[0], "id": 16, "status": status, "metadata": {"event_count": 1, "signed": True}}
+        created = {
+            **listed[0],
+            "id": 16,
+            "status": status,
+            "checksum_sha256": self.body_sha256 if self.listed_checksum is None else self.listed_checksum,
+            "metadata": {"event_count": 1, "signed": True},
+        }
         return httpx.Response(200, json={"data": [created, *listed]})
 
     def sent_json(self, route: respx.Route) -> Any:

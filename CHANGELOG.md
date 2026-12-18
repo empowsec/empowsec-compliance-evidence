@@ -10,11 +10,14 @@ All notable changes are documented here. The format follows
 
 - `empowsec-evidence collect --period ...`: training, e-mail/SMS/voice phishing and (opt-in) risk score
   reports; compliance packs, per-control evidence, governance report, governance evidence events and
-  SIEM connector health; a signed evidence export, waited for until `ready`.
+  SIEM connector health; an evidence export, waited for until `ready`, then downloaded and kept only if
+  the SHA-256 of the body matches the `X-EmpowSec-Checksum-SHA256` header and the export list (clear
+  messages for `EXPORT_NOT_READY`, `EXPORT_EXPIRED`, `EXPORT_FILE_UNAVAILABLE` and `NOT_FOUND`).
+- Built against EmpowSec API description 1.4.0 (`spec/empowsec-api.yaml`).
 - Periods: `2026-Q4`, `2026-11`, `2026`, `2026-11-01..2026-11-30`, `last-month`, `last-quarter`,
   `last-year`, `this-month`, `this-quarter`, `this-year` (UTC).
-- Governance `to` values are sent as explicit UTC moments (last second of the period), correct whether
-  the API reads a plain date as the start or the whole of that day.
+- Governance `to` values are sent as explicit UTC moments (last second of the period), correct both for
+  API 1.4.0 (a plain date includes the whole day) and for earlier versions (a plain date meant 00:00 UTC).
 - Dated run folders with `manifest.json` (API requests, timestamps, SHA-256 of every file),
   `SHA256SUMS`, `summary.md` and `index.html` mapping controls and reports to files, JSON and CSV of every
   report.

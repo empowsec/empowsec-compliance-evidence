@@ -35,7 +35,7 @@ EmpowSec/2026-Q4/20270102T061500Z/
   index.html                 open this first: every control and report, with links to the files
   summary.md                 the same as plain text
   reports/                   awareness training and phishing simulation reports (JSON + CSV for Excel)
-  governance/                governance report, compliance packs, evidence events, signed export record
+  governance/                governance report, packs, evidence events, the evidence export file
   controls/iso27001/A.6.3/   the evidence EmpowSec links to that control, within the period
   manifest.json              what was collected, from which API address, when, and a fingerprint
   SHA256SUMS                 (SHA-256) of every file, so anyone can check nothing was changed later
@@ -73,7 +73,8 @@ auditor which evidence they accept.
 | `governance/governance-report.*` | Mail security controls (status, score) with the framework references EmpowSec reports for them, evidence matrix, audit trail of domain and policy changes | E-mail security and monitoring controls |
 | `governance/evidence-events.*` | Every governance evidence event of the period (privacy-redacted) | Raw evidence behind the controls |
 | `governance/siem-connector-health.*` | Delivery health of SIEM connectors at collection time | Logging and monitoring controls |
-| `governance/evidence-export.json` | The signed evidence export EmpowSec created for the period: ID, status, SHA-256 checksum, expiry | Reference to EmpowSec's own signed record |
+| `governance/empowsec-evidence-export-<id>-<date>.json` | The evidence export EmpowSec created for the period, exactly as downloaded; its SHA-256 was checked against the API's checksum | EmpowSec's own export of the period's evidence events |
+| `governance/evidence-export.json` | The export record: request, ID, status, SHA-256 checksum, expiry, and the result of the download check | Ties the export file to the API's checksum |
 | `reports/risk-scores.*` (opt-in) | Human risk score distribution at collection time | Risk management (contains the names and e-mail addresses of the 10 highest scores, so it is off by default) |
 
 At the time of writing EmpowSec offers starter packs for **ISO 27001**, **SOC 2** and **NIST CSF**. Which
@@ -115,8 +116,8 @@ the **API** page of the company settings in EmpowSec. Give it only these scopes:
 | Scope | Needed for |
 |---|---|
 | `reports:read` | Training, phishing (e-mail, SMS, voice) and governance reports. Narrower alternatives: `training:read` + `phishing:read` (then the governance report needs `mail_security.governance:read`) |
-| `governance:read` (or `mail_security.governance:read`) | Compliance packs, control evidence, evidence events, SIEM health, export status |
-| `governance:write` (or `mail_security.governance:write`) | Creating the signed evidence export. Not needed with `--no-export` |
+| `governance:read` (or `mail_security.governance:read`) | Compliance packs, control evidence, evidence events, SIEM health, export status and download |
+| `governance:write` (or `mail_security.governance:write`) | Creating the evidence export. Not needed with `--no-export` |
 
 API access must be part of your plan (otherwise every request answers 403 `API_NOT_INCLUDED`).
 
@@ -154,7 +155,7 @@ Open `index.html` of the new folder in a browser.
 | `--dest` | none | Also copy the run to a destination (repeatable): a folder or share, `sharepoint://...`, `onedrive://...`, `gdrive://...`, `s3://...` |
 | `--reports` | `training,phishing,phishing-sms,phishing-voice` | Comma-separated; add `risk-scores` for the risk score snapshot |
 | `--governance` | `auto` | `auto`: collect governance evidence when the plan has Email Security; `require`: fail without it; `skip`: do not collect it |
-| `--no-export` | off | Do not create a signed evidence export (then `governance:write` is not needed) |
+| `--no-export` | off | Do not create and download an evidence export (then `governance:write` is not needed) |
 | `--export-timeout` | `300` | Seconds to wait for the export to be `ready` (checked with growing pauses: 2, 4, 8 ... 30 s) |
 | `--all-packs` | off | Control folders for every compliance pack, not only the enabled ones |
 | `--max-events` | `5000` | Most governance evidence events to collect for the period |
@@ -245,7 +246,8 @@ Google Drive extras. Make the mounted folder writable for UID 10001.
   status `ok`, `unavailable`, `error` or `skipped`, a message and its files;
 - `api_calls`: every API request with operation, method, URL, HTTP status, time and duration (no
   credentials: they travel in headers, which are never recorded);
-- `evidence_export`: the signed export's request, ID, status and SHA-256 checksum;
+- `evidence_export`: the export's request, ID, status, SHA-256 checksum and download check (`download.status`
+  `verified`, `checksum_mismatch`, `unverified` or `failed`);
 - `files`: path, SHA-256, size, source operation and description of every file.
 
 `SHA256SUMS` lists every file including `manifest.json`. JSON files are exactly what the API returned
@@ -256,9 +258,18 @@ as a formula is prefixed with an apostrophe.
 Each run writes a new folder named after the collection time, so collecting the same period twice keeps
 both. The folder is written as `.<run id>.partial` and renamed when complete.
 
-The API returns the evidence export's status and checksum but not the export bundle itself; the tool
-records them in `governance/evidence-export.json`. If a later API version offers the bundle, the tool will
-save it too.
+### The evidence export file
+
+Once the export is `ready`, the tool downloads its file and computes the SHA-256 of the body it received
+(after any gzip or brotli decoding). It keeps the file only if that matches both the
+`X-EmpowSec-Checksum-SHA256` header of the download and `checksum_sha256` in the export list. On a
+mismatch it stops that part with `CHECKSUM MISMATCH ...`, keeps no file and exits with code 3. The
+export's `metadata.signed` means EmpowSec also seals the file with a key only EmpowSec holds; that seal is
+not part of the download and cannot be checked outside EmpowSec, so the checksum is what you verify. Each
+download appears in EmpowSec's evidence as a `governance.evidence_export_downloaded` event.
+
+An export can be downloaded until its `expires_at`; after that the list shows `expired` and the file is
+deleted the following night. Every run creates a new export, so this does not affect scheduled runs.
 
 ## Dates and time zones
 
@@ -266,10 +277,10 @@ All periods are calendar days in **UTC**, the time zone of the EmpowSec API. `20
 2026-11-01T00:00:00Z to 2026-11-30T23:59:59Z.
 
 The governance evidence and export endpoints compare their `to` parameter with the time of each event. A
-plain date there is currently read as **00:00 UTC of that day** (so that day would be left out); EmpowSec
-plans to read it as the whole day. To be correct under both readings, the tool always sends an explicit
-moment: the last second of the period, for example `to=2026-11-30T23:59:59+00:00`. The training, phishing
-and governance reports take plain dates and already include the whole last day.
+plain date there includes that whole day (UTC); API versions before 1.4.0 read it as 00:00 UTC of that
+day, which left the day out. The tool sends an explicit moment, the last second of the period (for
+example `to=2026-11-30T23:59:59+00:00`), which is correct under both readings. The training, phishing and
+governance reports take plain dates and include the whole last day.
 
 For a period that is not over yet (`this-month`, or `2026-Q4` collected in December), data ends at the
 moment of collection and the manifest says so.
@@ -281,7 +292,7 @@ moment of collection and the manifest says so.
   `Authorization` header.
 - TLS certificate verification is always on; redirects are not followed; every request has a timeout;
   429 and 5xx answers are retried with backoff honouring `Retry-After`.
-- Only read operations are used, plus one write: creating the evidence export record in EmpowSec.
+- Only read operations are used, plus one write: creating the evidence export in EmpowSec.
   [`src/empowsec_evidence/operations.py`](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/src/empowsec_evidence/operations.py) lists every operation.
 - The evidence contains what the API returns: aggregate reports, campaign and department names, and
   governance events in their privacy-redacted form (actors as e-mail hashes). Person names appear only in
@@ -302,6 +313,9 @@ Report security problems privately to support@empowsec.com (see [SECURITY.md](ht
 | `429 TOO_MANY_REQUESTS` | 60 requests a minute per credential. The tool waits and retries; if other integrations share the key, give the tool its own key |
 | `Evidence export ... is still 'pending'` | The export finishes on the server; raise `--export-timeout` or run again later |
 | `ended with status 'failed'` / `'expired'` | Create a new export by running again; contact EmpowSec if it keeps failing |
+| `CHECKSUM MISMATCH for evidence export ...` | The downloaded file does not match the API's checksum; it was not kept. Run again; contact EmpowSec support if it repeats |
+| `... is not ready for download` (409 `EXPORT_NOT_READY`) | The export is pending or failed although the list said `ready`; run again later |
+| `... has expired` / `... no longer available` (410 `EXPORT_EXPIRED` / `EXPORT_FILE_UNAVAILABLE`) | The file is gone; run again to create a new export |
 | `a different file already exists` (exit code 3) | The destination holds a file with the same path but other content; it was left unchanged. Check who changed it |
 | SharePoint `HTTP 403` | The app has `Sites.Selected` but no grant on this site, or only `read` |
 | Google Drive `storageQuotaExceeded` | The folder is in a user's My Drive; use a shared drive |

@@ -11,10 +11,13 @@ from typing import Any
 
 import httpx
 import pytest
+from empowsec import CompanyClient
 
-from conftest import CAPABILITY_403, FakeApi, FakeTime, MakeCollector, forbidden
+from conftest import BASE_URL, CAPABILITY_403, C, FakeApi, FakeTime, MakeCollector, forbidden
 from empowsec_evidence.collector import CollectionError
+from empowsec_evidence.download import download_export
 from empowsec_evidence.manifest import verify_run
+from empowsec_evidence.recorder import RequestRecorder
 from spec_helpers import example
 
 
@@ -50,6 +53,7 @@ def test_full_collection_writes_a_verifiable_folder(api: FakeApi, make_collector
         "governance/evidence-events.csv",
         "governance/siem-connector-health.csv",
         "governance/evidence-export.json",
+        "governance/empowsec-evidence-export-16-2026-12-18.json",
         "controls/iso-27001/A.8.20/evidence.json",
         "controls/iso-27001/A.8.20/evidence.csv",
         "summary.md",
@@ -143,11 +147,181 @@ def test_waits_for_the_export_with_backoff(api: FakeApi, make_collector: MakeCol
     assert fake_time.sleeps == [2.0, 4.0, 8.0]
     export = _json(result.run_dir / "governance/evidence-export.json")
     assert export["export"]["status"] == "ready"
-    assert export["export"]["checksum_sha256"] == "cd" * 32
+    assert export["export"]["checksum_sha256"] == api.body_sha256
     assert export["request"] == {"from": "2026-11-01", "to": "2026-11-30T23:59:59+00:00"}
     manifest = _json(result.run_dir / "manifest.json")
     assert manifest["evidence_export"]["status"] == "ready"
-    assert "does not offer the bundle itself" in export["download"]
+    assert api.download.call_count == 1
+    assert api.download.calls.last.request.url.path == "/api/v1/company/governance/evidence-exports/16/download"
+
+
+BUNDLE = "governance/empowsec-evidence-export-16-2026-12-18.json"
+
+
+def test_ready_export_is_downloaded_and_its_checksum_verified(api: FakeApi, make_collector: MakeCollector) -> None:
+    result = make_collector().run()
+
+    bundle = result.run_dir / BUNDLE
+    assert bundle.read_bytes() == api.download_body
+    assert hashlib.sha256(bundle.read_bytes()).hexdigest() == api.body_sha256
+    request = api.download.calls.last.request
+    assert request.headers["Authorization"].startswith("Bearer csk_")
+    export = _json(result.run_dir / "governance/evidence-export.json")
+    assert export["download"] == {
+        "status": "verified",
+        "file": BUNDLE,
+        "sha256": api.body_sha256,
+        "size": len(api.download_body),
+        "header_checksum": api.body_sha256,
+        "listed_checksum": api.body_sha256,
+    }
+    manifest = _json(result.run_dir / "manifest.json")
+    [entry] = [item for item in manifest["files"] if item["path"] == BUNDLE]
+    assert entry["sha256"] == api.body_sha256
+    assert entry["source"] == "companyDownloadEvidenceExport"
+    assert manifest["evidence_export"]["download"]["status"] == "verified"
+    [section] = [section for section in result.sections if section.name == "evidence-export"]
+    assert section.status == "ok"
+    assert section.message == "export 16: ready, downloaded and checksum verified"
+    assert BUNDLE in section.files
+    summary = (result.run_dir / "summary.md").read_text(encoding="utf-8")
+    assert "empowsec-evidence-export-16-2026-12-18.json" in summary
+    assert "matches the X-EmpowSec-Checksum-SHA256 header" in summary
+    assert verify_run(result.run_dir).ok
+
+
+def test_checksum_is_taken_over_the_decoded_body(api: FakeApi, make_collector: MakeCollector) -> None:
+    import gzip
+
+    def gzipped(request: httpx.Request, export: str) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=gzip.compress(api.download_body),
+            headers={"Content-Encoding": "gzip", "X-EmpowSec-Checksum-SHA256": api.body_sha256},
+        )
+
+    api.download.mock(side_effect=gzipped)
+    result = make_collector().run()
+    assert not result.failed_sections
+    assert (result.run_dir / "governance/empowsec-evidence-export-16.json").read_bytes() == api.download_body
+
+
+@pytest.mark.parametrize(
+    ("header", "listed", "says"),
+    [
+        ("ab" * 32, None, "header says " + "ab" * 32),
+        (None, "ab" * 32, "export list says " + "ab" * 32),
+    ],
+)
+def test_checksum_mismatch_fails_loudly_and_keeps_no_file(
+    api: FakeApi,
+    make_collector: MakeCollector,
+    caplog: pytest.LogCaptureFixture,
+    header: str | None,
+    listed: str | None,
+    says: str,
+) -> None:
+    api.download_checksum = header
+    api.listed_checksum = listed
+    result = make_collector().run()
+
+    [failed] = result.failed_sections
+    assert failed.name == "evidence-export"
+    assert failed.message.startswith("CHECKSUM MISMATCH for evidence export 16")
+    assert f"has SHA-256 {api.body_sha256}" in failed.message
+    assert says in failed.message
+    assert "CHECKSUM MISMATCH" in caplog.text
+    assert not (result.run_dir / BUNDLE).exists()
+    export = _json(result.run_dir / "governance/evidence-export.json")
+    assert export["download"]["status"] == "checksum_mismatch"
+    assert "Not downloaded: CHECKSUM MISMATCH" in (result.run_dir / "summary.md").read_text(encoding="utf-8")
+    assert verify_run(result.run_dir).ok
+
+
+def test_download_without_any_checksum_is_not_kept(api: FakeApi, make_collector: MakeCollector) -> None:
+    api.download_checksum = ""
+    api.listed_checksum = ""
+    result = make_collector().run()
+    [failed] = result.failed_sections
+    assert "neither the X-EmpowSec-Checksum-SHA256 header nor the export list" in failed.message
+    assert not (result.run_dir / BUNDLE).exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "says"),
+    [
+        (404, "NOT_FOUND", "Evidence export 16 was not found when downloading it"),
+        (409, "EXPORT_NOT_READY", "Evidence export 16 is not ready for download"),
+        (410, "EXPORT_EXPIRED", "Evidence export 16 has expired, so its file can no longer be downloaded"),
+        (410, "EXPORT_FILE_UNAVAILABLE", "The file of evidence export 16 is no longer available"),
+    ],
+)
+def test_download_errors_are_explained(
+    api: FakeApi, make_collector: MakeCollector, status: int, code: str, says: str
+) -> None:
+    api.download.mock(
+        return_value=httpx.Response(status, json={"message": "x", "error": {"code": code, "message": "x"}})
+    )
+    result = make_collector().run()
+
+    [failed] = result.failed_sections
+    assert failed.name == "evidence-export"
+    assert failed.message.startswith(says)
+    assert f"(HTTP {status} {code}: x)" in failed.message
+    export = _json(result.run_dir / "governance/evidence-export.json")
+    assert export["download"] == {"status": "failed", "error": failed.message}
+    assert not (result.run_dir / BUNDLE).exists()
+    assert verify_run(result.run_dir).ok
+
+
+def test_spec_examples_of_the_download_errors_are_the_explained_codes() -> None:
+    from empowsec_evidence.collector import EXPORT_DOWNLOAD_ERRORS
+    from spec_helpers import operations, resolve
+
+    responses = operations()["companyDownloadEvidenceExport"].raw["responses"]
+    codes = {
+        example["value"]["error"]["code"]
+        for status in ("404", "409", "410")
+        for example in resolve(responses[status])["content"]["application/json"]["examples"].values()
+    }
+    assert codes == set(EXPORT_DOWNLOAD_ERRORS)
+
+
+def test_download_uses_the_client_credential_and_retries(api: FakeApi, recorder: RequestRecorder) -> None:
+    """OAuth client credentials work as for every other call, and a 503 is retried."""
+    token = api.router.post(f"{C}/oauth/token").mock(
+        return_value=httpx.Response(
+            200, json={"access_token": "tok_EXAMPLE", "token_type": "Bearer", "expires_in": 3600}
+        )
+    )
+    answers = [httpx.Response(503, headers={"Retry-After": "0"})]
+
+    def flaky(request: httpx.Request, export: str) -> httpx.Response:
+        return answers.pop() if answers else api._download(request, export)
+
+    api.download.mock(side_effect=flaky)
+    with CompanyClient(
+        client_id="client_EXAMPLE",
+        client_secret="secret_EXAMPLE",
+        base_url=BASE_URL,
+        http_client=recorder.http_client(),
+        max_retries=1,
+    ) as client:
+        downloaded = download_export(client, recorder, 16)
+
+    assert token.called
+    assert api.download.call_count == 2
+    assert api.download.calls.last.request.headers["Authorization"] == "Bearer tok_EXAMPLE"
+    assert downloaded.content == api.download_body
+    assert downloaded.sha256 == downloaded.header_checksum == api.body_sha256
+    assert downloaded.filename == "empowsec-evidence-export-16-2026-12-18.json"
+    assert [call.status for call in recorder.calls if call.url.endswith("/download")] == [503, 200]
+
+
+def test_unexpected_download_error_uses_the_general_message(api: FakeApi, make_collector: MakeCollector) -> None:
+    api.download.mock(return_value=forbidden("The credential lacks a scope.", code="INSUFFICIENT_SCOPE"))
+    [failed] = make_collector().run().failed_sections
+    assert failed.message.startswith("HTTP 403 INSUFFICIENT_SCOPE")
 
 
 def test_export_still_pending_after_the_timeout(

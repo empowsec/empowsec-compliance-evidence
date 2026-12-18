@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-export",
         dest="create_export",
         action="store_false",
-        help="do not create a signed evidence export (then governance:write is not needed)",
+        help="do not create and download an evidence export (then governance:write is not needed)",
     )
     collect.add_argument(
         "--export-timeout", type=float, default=300.0, help="seconds to wait for the export (default: 300)"

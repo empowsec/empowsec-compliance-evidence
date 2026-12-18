@@ -61,9 +61,15 @@ USED_OPERATIONS: dict[str, UsedOperation] = {
         "GET", f"{_C}/governance/siem-connectors/health", _GOV_READ, "SIEM connector delivery health"
     ),
     "companyCreateEvidenceExport": UsedOperation(
-        "POST", f"{_C}/governance/evidence-exports", _GOV_WRITE, "Create a signed evidence export"
+        "POST", f"{_C}/governance/evidence-exports", _GOV_WRITE, "Create an evidence export of the period"
     ),
     "companyListEvidenceExports": UsedOperation(
         "GET", f"{_C}/governance/evidence-exports", _GOV_READ, "Wait for the export to be ready"
+    ),
+    "companyDownloadEvidenceExport": UsedOperation(
+        "GET",
+        f"{_C}/governance/evidence-exports/{{export}}/download",
+        _GOV_READ,
+        "Download the export file and check its SHA-256 checksum",
     ),
 }

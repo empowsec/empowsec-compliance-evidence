@@ -106,6 +106,9 @@ class RunWriter:
         content = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         return self._store(relative, content, source, description)
 
+    def write_bytes(self, relative: str, content: bytes, *, source: str, description: str) -> FileEntry:
+        return self._store(relative, content, source, description)
+
     def write_text(self, relative: str, text: str, *, source: str, description: str) -> FileEntry:
         return self._store(relative, text.encode("utf-8"), source, description)
 

@@ -6,7 +6,7 @@ Layout of a run folder (``<output>/<period>/<run id>/``)::
     SHA256SUMS               every file including manifest.json, for ``sha256sum -c``
     summary.md, index.html   human-readable overview: controls -> files
     reports/                 training and phishing reports (JSON as returned by the API, plus CSV tables)
-    governance/              governance report, compliance packs, evidence events, SIEM health, export record
+    governance/              governance report, packs, evidence events, SIEM health, export record and file
     controls/<pack>/<control>/evidence.json|csv   the evidence linked to each control, within the period
 """
 
@@ -33,6 +33,7 @@ from empowsec import (
 )
 
 from . import __version__
+from .download import CHECKSUM_HEADER, DOWNLOAD_OPERATION_ID, download_export
 from .files import RunWriter, flatten, safe_name, table_rows
 from .manifest import MANIFEST_SCHEMA, write_manifest
 from .periods import Period, Window, api_datetime
@@ -57,6 +58,17 @@ SectionStatus = Literal["ok", "unavailable", "error", "skipped"]
 
 EXPORT_TERMINAL_STATUSES = frozenset({"ready", "failed", "expired"})
 """Evidence export statuses after which waiting stops (the API also has ``pending``)."""
+EXPORT_DOWNLOAD_ERRORS = {
+    "NOT_FOUND": "Evidence export {id} was not found when downloading it; it may have been deleted. "
+    "Run again to create a new export.",
+    "EXPORT_NOT_READY": "Evidence export {id} is not ready for download (pending or failed), although the "
+    "export list reported it ready. Run again later.",
+    "EXPORT_EXPIRED": "Evidence export {id} has expired, so its file can no longer be downloaded. "
+    "Run again to create a new export.",
+    "EXPORT_FILE_UNAVAILABLE": "The file of evidence export {id} is no longer available on the server. "
+    "Run again to create a new export.",
+}
+"""Error codes of ``companyDownloadEvidenceExport`` and what they mean for the run."""
 CONTROL_EVIDENCE_LIMIT = 250
 """The control evidence endpoint returns at most this many linked events, newest first."""
 EVIDENCE_PAGE_LIMIT = 250
@@ -65,7 +77,7 @@ GOVERNANCE_CAPABILITY_MESSAGE = (
     "Governance evidence needs the Email Security (mail_security) capability on your EmpowSec plan "
     "(API answer: {detail}). Training and phishing reports are collected "
     "without it; ask your EmpowSec account manager or partner to add Email Security to include "
-    "compliance packs, control evidence and signed evidence exports."
+    "compliance packs, control evidence and evidence exports."
 )
 
 
@@ -625,32 +637,83 @@ class Collector:
             record = self._find_export(export_id)
 
         status = (record or {}).get("status", created.get("status"))
-        document = {
-            "request": request,
-            "created": created,
-            "export": record,
-            "download": (
-                "The EmpowSec API reports the export's status and SHA-256 checksum; it does not offer the "
-                "bundle itself for download. Keep this record: the checksum identifies the signed export."
-            ),
-        }
+        failure: _SectionError | None = None
+        download: dict[str, Any] | None = None
+        if record is None:
+            failure = _SectionError(f"Evidence export {export_id} was not found in the latest 100 exports.")
+        elif status == "ready":
+            download, failure = self._download_export(export_id, record)
+        elif status in EXPORT_TERMINAL_STATUSES:
+            failure = _SectionError(f"Evidence export {export_id} ended with status {status!r}.")
+        else:
+            failure = _SectionError(
+                f"Evidence export {export_id} is still {status!r} after {self.options.export_timeout:.0f} s; "
+                "it will finish on the server. Run again later or raise --export-timeout."
+            )
+        document = {"request": request, "created": created, "export": record, "download": download}
         self.writer.write_json(
             "governance/evidence-export.json",
             document,
             source="companyListEvidenceExports",
-            description="Signed evidence export: request, status and SHA-256 checksum",
+            description="Evidence export: request, status, SHA-256 checksum and the result of the download check",
         )
         self._context["export"] = {**document, "status": status}
         self.sections[-1].message = f"export {export_id}: {status}"
-        if record is None:
-            raise _SectionError(f"Evidence export {export_id} was not found in the latest 100 exports.")
-        if status != "ready":
-            if status in EXPORT_TERMINAL_STATUSES:
-                raise _SectionError(f"Evidence export {export_id} ended with status {status!r}.")
-            raise _SectionError(
-                f"Evidence export {export_id} is still {status!r} after {self.options.export_timeout:.0f} s; "
-                "it will finish on the server. Run again later or raise --export-timeout."
+        if download is not None and download["status"] == "verified":
+            self.sections[-1].message += ", downloaded and checksum verified"
+        if failure is not None:
+            raise failure
+
+    def _download_export(
+        self, export_id: Any, record: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], _SectionError | None]:
+        """Download a ready export and keep the file only if its SHA-256 matches the header and the list."""
+        try:
+            with self._call(DOWNLOAD_OPERATION_ID, governance=True):
+                try:
+                    downloaded = download_export(self.client, self.recorder, export_id)
+                except APIError as exc:
+                    explanation = EXPORT_DOWNLOAD_ERRORS.get(exc.code or "")
+                    if explanation is None:
+                        raise
+                    raise _SectionError(f"{explanation.format(id=export_id)} ({describe_api_error(exc)})") from exc
+        except _SectionError as exc:
+            return {"status": "failed", "error": str(exc)}, exc
+
+        listed = record.get("checksum_sha256")
+        listed = listed.strip().lower() if isinstance(listed, str) and listed.strip() else None
+        result: dict[str, Any] = {
+            "sha256": downloaded.sha256,
+            "size": len(downloaded.content),
+            "header_checksum": downloaded.header_checksum,
+            "listed_checksum": listed,
+        }
+        expected = [value for value in (downloaded.header_checksum, listed) if value is not None]
+        if not expected:
+            message = (
+                f"Evidence export {export_id} was downloaded, but neither the {CHECKSUM_HEADER} header nor the "
+                "export list gave a checksum to check it against. The file was not kept."
             )
+            return {**result, "status": "unverified", "error": message}, _SectionError(message)
+        if any(value != downloaded.sha256 for value in expected):
+            message = (
+                f"CHECKSUM MISMATCH for evidence export {export_id}: the downloaded file has SHA-256 "
+                f"{downloaded.sha256}, but the {CHECKSUM_HEADER} header says {downloaded.header_checksum or '-'} "
+                f"and the export list says {listed or '-'}. The file was not kept. Run again; if it happens "
+                "again, contact EmpowSec support."
+            )
+            logger.error("%s", message)
+            return {**result, "status": "checksum_mismatch", "error": message}, _SectionError(message)
+
+        name = downloaded.filename or f"empowsec-evidence-export-{safe_name(str(export_id))}.json"
+        entry = self.writer.write_bytes(
+            f"governance/{name}",
+            downloaded.content,
+            source=DOWNLOAD_OPERATION_ID,
+            description="Evidence export file, exactly as downloaded; SHA-256 checked against the API",
+        )
+        logger.info("Evidence export %s downloaded (%d bytes), checksum verified", export_id, entry.bytes)
+        return {**result, "status": "verified", "file": entry.path}, None
 
     # Manifest ------------------------------------------------------------------------------------------
 

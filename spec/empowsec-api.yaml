@@ -6,7 +6,7 @@
 openapi: 3.1.0
 info:
   title: EmpowSec API
-  version: 1.0.0
+  version: 1.4.0
   summary: Partner (Reseller) API and Company API of the EmpowSec security awareness platform.
   description: |
     Security awareness training, phishing simulations and email security in one platform.
@@ -1660,12 +1660,16 @@ paths:
               schema:
                 anyOf:
                   - $ref: '#/components/schemas/CompanyBulkResult'
+                  - $ref: '#/components/schemas/CompanyBulkSsoDomainClaimed'
                   - $ref: '#/components/schemas/CompanyValidationError'
                   - $ref: '#/components/schemas/Error'
               examples:
                 sso:
                   summary: 422 SSO domain claimed
                   value: { message: Some email domains are already in use by other organizations. Contact support if you believe this is wrong., error: { code: SSO_DOMAIN_CLAIMED, message: Some email domains are already in use by other organizations. Contact support if you believe this is wrong., details: { blocked_emails: [{ email: john.roe@other.example.com, domain: other.example.com }] } } }
+                sso_with_rows:
+                  summary: 422 SSO domain claimed, other rows refused too
+                  value: { message: Some email domains are already in use by other organizations. Contact support if you believe this is wrong., error: { code: SSO_DOMAIN_CLAIMED, message: Some email domains are already in use by other organizations. Contact support if you believe this is wrong., details: { blocked_emails: [{ email: john.roe@other.example.com, domain: other.example.com }], users: [{ email: kim@verified-elsewhere.example.com, status: failed, code: ADDRESS_ON_OTHER_ORGANIZATION_DOMAIN, reason: This email address belongs to another organization. }] } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/v1/company/users/{user}:
@@ -2148,13 +2152,13 @@ paths:
       parameters:
         - name: from
           in: query
-          description: Only events on or after this date.
-          schema: { type: string, format: date }
+          description: Only events on or after this moment. A date alone (YYYY-MM-DD) means the start of that day (00:00 UTC); a date and time (ISO 8601) is used as given.
+          schema: { $ref: '#/components/schemas/DateOrDateTime' }
           example: '2026-11-01'
         - name: to
           in: query
           description: Only events up to this moment; on or after `from`. A date alone (YYYY-MM-DD) includes that whole day (UTC); a date and time includes events up to and including that moment.
-          schema: { type: string }
+          schema: { $ref: '#/components/schemas/DateOrDateTime' }
           example: '2026-12-01'
         - name: capability
           in: query
@@ -2646,7 +2650,7 @@ paths:
       tags: ['Company API: Governance Reports']
       operationId: companyListEvidenceExports
       summary: List evidence exports
-      description: List evidence exports and their status (latest 100).
+      description: List evidence exports and their status (latest 100). `status` is `expired` as soon as `expires_at` has passed; the file and the record are deleted the following night. Download a `ready` export with `GET /api/v1/company/governance/evidence-exports/{export}/download`.
       security:
         - companyOAuth: ['governance:read']
         - companyApiKey: ['governance:read']
@@ -2676,12 +2680,12 @@ paths:
       operationId: companyCreateEvidenceExport
       summary: Create an evidence export
       description: |
-        Create a signed evidence export for auditors. Answers **202 Accepted**.
+        Create an evidence export for auditors: a JSON bundle of up to 5,000 evidence events (oldest first) with the SHA-256 checksum of the file (`checksum_sha256`). Answers **202 Accepted**; the export is `ready` at once and can be downloaded with `GET /api/v1/company/governance/evidence-exports/{export}/download` until `expires_at` (the governance retention period).
 
         | Field | Type | Required | Description |
         |---|---|---|---|
-        | `from` | date (YYYY-MM-DD) | optional | Only evidence on or after this date. |
-        | `to` | date (YYYY-MM-DD) | optional | Only evidence up to this moment; on or after `from`. A date alone includes that whole day (UTC); a date and time includes evidence up to and including that moment. |
+        | `from` | date (YYYY-MM-DD) or date-time | optional | Only evidence on or after this moment. A date alone means the start of that day (00:00 UTC). |
+        | `to` | date (YYYY-MM-DD) or date-time | optional | Only evidence up to this moment; on or after `from`. A date alone includes that whole day (UTC); a date and time includes evidence up to and including that moment. |
         | `capability` | string, max 40 | optional | Only evidence of this capability. |
         | `event_type` | string, max 120 | optional | Only evidence of this event type. |
         | `pack_id` | integer | optional | Export for one compliance pack; it must exist and be enabled for your company (otherwise 422). |
@@ -2699,8 +2703,8 @@ paths:
             schema:
               type: object
               properties:
-                from: { type: [string, 'null'], format: date }
-                to: { type: [string, 'null'], format: date }
+                from: { anyOf: [{ $ref: '#/components/schemas/DateOrDateTime' }, { type: 'null' }] }
+                to: { anyOf: [{ $ref: '#/components/schemas/DateOrDateTime' }, { type: 'null' }] }
                 capability: { type: [string, 'null'], maxLength: 40 }
                 event_type: { type: [string, 'null'], maxLength: 120 }
                 pack_id: { type: [integer, 'null'] }
@@ -2740,6 +2744,99 @@ paths:
                 pack:
                   summary: 422 Pack not enabled
                   value: { message: Compliance pack exports require an enabled company compliance pack., error: { code: VALIDATION_ERROR, message: Compliance pack exports require an enabled company compliance pack. } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/company/governance/evidence-exports/{export}/download:
+    parameters:
+      - $ref: '#/components/parameters/EvidenceExportPath'
+    get:
+      tags: ['Company API: Governance Reports']
+      operationId: companyDownloadEvidenceExport
+      summary: Download an evidence export
+      description: |
+        The file of one of your evidence exports: the JSON bundle exactly as stored, as an attachment named `empowsec-evidence-export-{id}-{YYYY-MM-DD}.json` (the day it was created), with `Cache-Control: no-store`.
+
+        **Check the file:** compute the SHA-256 of the body you received (after any gzip or brotli decoding) and compare it with `X-EmpowSec-Checksum-SHA256`, the same value as `checksum_sha256` in the export list. `metadata.signed` in the list means EmpowSec also seals each file with a key only EmpowSec holds; that seal is not part of the download and cannot be checked outside EmpowSec, so use the checksum.
+
+        Each download is recorded as a `governance.evidence_export_downloaded` evidence event (which your SIEM connectors receive as well).
+
+        | Status | `error.code` | Meaning |
+        |---|---|---|
+        | 404 | `NOT_FOUND` | No export with this ID in your company. |
+        | 409 | `EXPORT_NOT_READY` | The export is pending or failed. |
+        | 410 | `EXPORT_EXPIRED` | Past `expires_at`; the file is deleted the following night. Create a new export. |
+        | 410 | `EXPORT_FILE_UNAVAILABLE` | The file is no longer available. Create a new export. |
+      security:
+        - companyOAuth: ['governance:read']
+        - companyApiKey: ['governance:read']
+        - companyApiKeyHeader: ['governance:read']
+        - companyOAuth: ['mail_security.governance:read']
+        - companyApiKey: ['mail_security.governance:read']
+        - companyApiKeyHeader: ['mail_security.governance:read']
+      responses:
+        '200':
+          description: 'The JSON file of the export (`Content-Disposition: attachment`).'
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename=empowsec-evidence-export-{id}-{YYYY-MM-DD}.json`'
+              schema: { type: string }
+              example: attachment; filename=empowsec-evidence-export-16-2026-11-30.json
+            X-EmpowSec-Checksum-SHA256:
+              description: SHA-256 (hex) of the file, the `checksum_sha256` of the export list. Compare it with the SHA-256 of the body you received.
+              schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+              example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            Cache-Control:
+              description: '`no-store` (with `private`).'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvidenceExportBundle' }
+              examples:
+                bundle:
+                  summary: 200 OK
+                  value:
+                    schema_version: '2026-05-19'
+                    generated_at: '2026-11-30T08:10:00.000000Z'
+                    company: { id: 42, name: Example Corp }
+                    pack: { id: 3, slug: soc2, version: '2017', framework: SOC 2 }
+                    filters: { from: '2026-11-01', to: '2026-11-30' }
+                    privacy: { profile: hash_redact, full_message_exported: false, attachment_contents_exported: false }
+                    events:
+                      - { id: 01JEXAMPLEULID0000000000000, event_type: mail.quarantine_held, capability: mail_security, severity: warning, occurred_at: '2026-11-12T09:30:00.000000Z', payload_hash: 0b5b0a8a6b6f4b1f1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b, checksum_sha256: 1f2e3d4c5b6a79880f1e2d3c4b5a69788f7e6d5c4b3a29180f1e2d3c4b5a6978 }
+                    generated_by: { user_id: 12, email_hash: 5d41402abc4b2a76b9719d911017c592ae0f3b5c8f5e6a8b3c7d1e2f4a6b8c0d }
+                    disclaimer: Compliance pack mappings are product reporting mappings and are not legal advice.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/GovernanceForbidden' }
+        '404':
+          description: No export with this ID in your company (`NOT_FOUND`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                missing:
+                  summary: 404 Not found
+                  value: { message: Evidence export not found., error: { code: NOT_FOUND, message: Evidence export not found. } }
+        '409':
+          description: The export is not ready (`EXPORT_NOT_READY`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notReady:
+                  summary: 409 Not ready
+                  value: { message: This evidence export is not ready for download., error: { code: EXPORT_NOT_READY, message: This evidence export is not ready for download. } }
+        '410':
+          description: The export has expired (`EXPORT_EXPIRED`) or its file is no longer available (`EXPORT_FILE_UNAVAILABLE`). Create a new export.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                expired:
+                  summary: 410 Expired
+                  value: { message: This evidence export has expired. Create a new export., error: { code: EXPORT_EXPIRED, message: This evidence export has expired. Create a new export. } }
+                fileUnavailable:
+                  summary: 410 File no longer available
+                  value: { message: The file of this evidence export is no longer available. Create a new export., error: { code: EXPORT_FILE_UNAVAILABLE, message: The file of this evidence export is no longer available. Create a new export. } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
 components:
@@ -2862,6 +2959,13 @@ components:
       description: SIEM connector ID (from the connector list).
       schema: { type: integer }
       example: 7
+    EvidenceExportPath:
+      name: export
+      in: path
+      required: true
+      description: Evidence export ID (from the export list).
+      schema: { type: integer }
+      example: 16
 
   headers:
     RetryAfter:
@@ -3664,15 +3768,52 @@ components:
             failed: { type: integer }
             users:
               type: array
-              items:
-                type: object
-                required: [email, status]
-                properties:
-                  id: { type: integer, description: Only for `created` and `attached` rows. }
-                  email: { type: string }
-                  status: { type: string, enum: [created, attached, invitation_sent, skipped, failed] }
-                  code: { type: string, description: 'The refusal code of a `failed` row, for example `ADMIN_PROTECTED`, `MANAGEMENT_ROLE_SCOPE_REQUIRED`, `ADDRESS_ON_OTHER_ORGANIZATION_DOMAIN`, `PARTNER_TEAM_ACCOUNT` or `EMAIL_ALREADY_EXISTS` (the account was created elsewhere at the same moment; send the row again). A `skipped` row has `ALREADY_MEMBER`.' }
-                  reason: { type: string }
+              items: { $ref: '#/components/schemas/CompanyBulkRow' }
+
+    DateOrDateTime:
+      description: 'A date (YYYY-MM-DD) or a date and time (ISO 8601, for example `2026-11-30T23:59:59+00:00`).'
+      anyOf:
+        - { type: string, format: date }
+        - { type: string, format: date-time }
+    CompanyBulkRow:
+      type: object
+      description: One row of a bulk request.
+      required: [email, status]
+      properties:
+        id: { type: integer, description: Only for `created` and `attached` rows. }
+        email: { type: string }
+        status: { type: string, enum: [created, attached, invitation_sent, skipped, failed] }
+        code: { type: string, description: 'The refusal code of a `failed` row, for example `ADMIN_PROTECTED`, `MANAGEMENT_ROLE_SCOPE_REQUIRED`, `ADDRESS_ON_OTHER_ORGANIZATION_DOMAIN`, `PARTNER_TEAM_ACCOUNT` or `EMAIL_ALREADY_EXISTS` (the account was created elsewhere at the same moment; send the row again). A `skipped` row has `ALREADY_MEMBER`.' }
+        reason: { type: string }
+    CompanyBulkSsoDomainClaimed:
+      type: object
+      description: 'The whole bulk request was refused (`SSO_DOMAIN_CLAIMED`): at least one address is on a domain another organization uses for single sign-on. Nothing was created or invited. The answer never names that organization.'
+      required: [message, error]
+      properties:
+        message: { type: string }
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, enum: [SSO_DOMAIN_CLAIMED] }
+            message: { type: string }
+            details:
+              type: object
+              required: [blocked_emails]
+              properties:
+                blocked_emails:
+                  type: array
+                  description: Each refused address with its domain, and nothing else.
+                  items:
+                    type: object
+                    required: [email, domain]
+                    properties:
+                      email: { type: string }
+                      domain: { type: string }
+                users:
+                  type: array
+                  description: 'Only when other rows were refused too (for example `ADDRESS_ON_OTHER_ORGANIZATION_DOMAIN`): those rows, in the row format of a 201 (`status` is `failed`, with `code` and `reason`), so every row can be fixed before sending the request again.'
+                  items: { $ref: '#/components/schemas/CompanyBulkRow' }
 
     UserTraining:
       type: object
@@ -4328,4 +4469,62 @@ components:
         checksum_sha256: { type: [string, 'null'] }
         generated_at: { type: [string, 'null'], format: date-time }
         expires_at: { type: [string, 'null'], format: date-time }
-        metadata: { type: [object, array], additionalProperties: true }
+        metadata: { type: [object, array], additionalProperties: true, description: '`event_count` (events in the file) and `signed` (EmpowSec sealed the file with a key only EmpowSec holds; check downloads with `checksum_sha256`).' }
+    EvidenceExportBundle:
+      type: object
+      description: The file of an evidence export. Events carry identifiers, types, times and hashes only, never email content or attachments.
+      required: [schema_version, generated_at, company, pack, filters, privacy, events, generated_by, disclaimer]
+      properties:
+        schema_version: { type: string, description: Version of the evidence event schema. }
+        generated_at: { type: string, format: date-time }
+        company:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        pack:
+          description: The compliance pack of the export, or null.
+          anyOf:
+            - type: object
+              required: [id, slug, version, framework]
+              properties:
+                id: { type: integer }
+                slug: { type: string }
+                version: { type: [string, 'null'] }
+                framework: { type: [string, 'null'] }
+            - type: 'null'
+        filters: { type: [object, array], additionalProperties: true, description: 'The filters of the export (`from`, `to`, `capability`, `event_type`); an empty list when there were none.' }
+        privacy:
+          type: object
+          required: [profile, full_message_exported, attachment_contents_exported]
+          properties:
+            profile: { type: string, description: 'The privacy profile (`hash_redact` or `strict_redact`).' }
+            full_message_exported: { type: boolean }
+            attachment_contents_exported: { type: boolean }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, event_type, capability, severity, occurred_at, payload_hash, checksum_sha256]
+            properties:
+              id: { type: string, description: Evidence event ID (ULID). }
+              event_type: { type: string }
+              capability: { type: string }
+              severity: { type: [string, 'null'] }
+              occurred_at: { type: [string, 'null'], format: date-time }
+              payload_hash: { type: [string, 'null'] }
+              checksum_sha256: { type: string, description: SHA-256 of the event payload. }
+        generated_by:
+          description: 'Who created the export: `user_id` and `email_hash` (SHA-256 of the lower-case address) of a person, or `system: true` for the Company API.'
+          anyOf:
+            - type: object
+              required: [user_id, email_hash]
+              properties:
+                user_id: { type: integer }
+                email_hash: { type: string }
+            - type: object
+              required: [system]
+              properties:
+                system: { type: boolean }
+        disclaimer: { type: string }

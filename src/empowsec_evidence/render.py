@@ -275,7 +275,7 @@ def _governance_blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) 
         metadata = record.get("metadata")
         if not isinstance(metadata, Mapping):
             metadata = {}
-        blocks.append(Heading(2, "Signed evidence export"))
+        blocks.append(Heading(2, "Evidence export"))
         blocks.append(
             Table(
                 ["Field", "Value"],
@@ -290,7 +290,23 @@ def _governance_blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) 
                 ],
             )
         )
-        blocks.append(Paragraph([export["download"]]))
+        download = export.get("download")
+        if isinstance(download, Mapping) and download.get("status") == "verified":
+            blocks.append(
+                Paragraph(
+                    [
+                        "File: ",
+                        *_file_parts([str(download.get("file"))]),
+                        ". Its SHA-256 matches the X-EmpowSec-Checksum-SHA256 header and the checksum in the "
+                        "export list. The export's 'signed' flag refers to a seal only EmpowSec can check; the "
+                        "checksum is what you can verify.",
+                    ]
+                )
+            )
+        elif isinstance(download, Mapping):
+            blocks.append(Paragraph([f"Not downloaded: {_text(download.get('error'))}"]))
+        else:
+            blocks.append(Paragraph(["Not downloaded: the export was not ready."]))
     return blocks
 
 
