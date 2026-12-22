@@ -1,6 +1,6 @@
 """Evidence periods: ``2026-Q4``, ``2026-11``, ``2026``, ``2026-11-01..2026-11-30`` and relative names.
 
-All periods are calendar days in UTC, the time zone of the EmpowSec API. A period's end is inclusive:
+All periods are calendar days in UTC, the time zone of the empowsec API. A period's end is inclusive:
 ``2026-11`` runs from 2026-11-01T00:00:00Z to 2026-11-30T23:59:59Z.
 """
 

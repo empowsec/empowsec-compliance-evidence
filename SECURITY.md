@@ -9,12 +9,12 @@ Include what you found, where (file, function or version), how to reproduce it a
 could do with it. We confirm receipt within three business days and keep you informed until the issue
 is resolved. Please give us reasonable time to release a fix before you disclose the issue.
 
-This covers the code in this repository. For issues in the EmpowSec service itself, use the same
+This covers the code in this repository. For issues in the empowsec service itself, use the same
 address.
 
 ## How the tool handles credentials and evidence
 
-- The EmpowSec credential comes from `EMPOWSEC_API_KEY` or `EMPOWSEC_CLIENT_ID` + `EMPOWSEC_CLIENT_SECRET`;
+- The empowsec credential comes from `EMPOWSEC_API_KEY` or `EMPOWSEC_CLIENT_ID` + `EMPOWSEC_CLIENT_SECRET`;
   destination credentials from their own environment variables or the platform's identity (managed
   identity, instance role). Keep them in a secret store, never in scripts or repositories.
 - Credentials are never written to the evidence folder, the manifest or the logs. Request URLs in the

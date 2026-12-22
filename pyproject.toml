@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "empowsec-compliance-evidence"
 version = "0.1.0"
-description = "Scheduled collection of EmpowSec security awareness, phishing simulation and governance evidence for auditors, with upload to a folder, SharePoint/OneDrive, Google Drive or S3."
+description = "Scheduled collection of empowsec security awareness, phishing simulation and governance evidence for auditors, with upload to a folder, SharePoint/OneDrive, Google Drive or S3."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "EmpowSec Corporation", email = "support@empowsec.com" }]
-maintainers = [{ name = "EmpowSec Corporation", email = "support@empowsec.com" }]
+authors = [{ name = "empowsec Corporation", email = "support@empowsec.com" }]
+maintainers = [{ name = "empowsec Corporation", email = "support@empowsec.com" }]
 keywords = [
     "empowsec",
     "compliance",

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Collect one period of EmpowSec audit evidence and copy it to a file share or SharePoint.
+    Collect one period of empowsec audit evidence and copy it to a file share or SharePoint.
 
 .DESCRIPTION
     Run by the scheduled task that Register-EvidenceTask.ps1 creates. The API key is stored with

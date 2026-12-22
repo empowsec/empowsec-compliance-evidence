@@ -1,4 +1,4 @@
-"""The EmpowSec API operations this tool calls, by ``operationId`` of the OpenAPI description.
+"""The empowsec API operations this tool calls, by ``operationId`` of the OpenAPI description.
 
 ``tests/test_parity.py`` checks every entry against ``spec/empowsec-api.yaml`` (method, path and scopes)
 and checks that a full collection calls each of them. Only ``companyCreateEvidenceExport`` writes

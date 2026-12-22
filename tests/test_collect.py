@@ -425,7 +425,7 @@ def test_fatal_errors_stop_the_run(
 
 def test_connection_errors_stop_the_run(api: FakeApi, make_collector: MakeCollector) -> None:
     api.training.mock(side_effect=httpx.ConnectError("refused"))
-    with pytest.raises(CollectionError, match="Could not reach the EmpowSec API"):
+    with pytest.raises(CollectionError, match="Could not reach the empowsec API"):
         make_collector().run()
 
 

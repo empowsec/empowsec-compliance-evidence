@@ -7,7 +7,7 @@ Thank you for helping. Bug reports, fixes, new destinations and documentation im
 - Security problems: report them privately to support@empowsec.com (see [SECURITY.md](SECURITY.md)),
   never in a public issue.
 - For a larger change, open an issue first so we can agree on the approach.
-- Questions about your EmpowSec account or data go to EmpowSec support, not to this repository.
+- Questions about your empowsec account or data go to empowsec support, not to this repository.
 
 ## Development setup
 
@@ -25,7 +25,7 @@ ruff check . && ruff format --check .
 mypy                             # strict
 ```
 
-The tests never contact EmpowSec, Microsoft, Google or AWS: the EmpowSec API (from the examples in
+The tests never contact empowsec, Microsoft, Google or AWS: the empowsec API (from the examples in
 `spec/empowsec-api.yaml`), Microsoft Graph and the Google Drive API are mocked with `respx`, and S3 is a
 stub of the two `boto3` methods used. Do not add tests that need network access or real credentials.
 

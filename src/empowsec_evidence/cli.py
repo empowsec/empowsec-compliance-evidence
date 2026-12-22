@@ -59,7 +59,7 @@ def _reports(value: str) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="empowsec-evidence",
-        description="Collect EmpowSec audit evidence (training, phishing simulations, governance) for a period.",
+        description="Collect empowsec audit evidence (training, phishing simulations, governance) for a period.",
         epilog="Credentials: EMPOWSEC_API_KEY (csk_...) or EMPOWSEC_CLIENT_ID + EMPOWSEC_CLIENT_SECRET. "
         "Documentation: https://github.com/empowsec/empowsec-compliance-evidence",
     )
@@ -188,7 +188,7 @@ def _collect(args: argparse.Namespace, client_factory: ClientFactory, destinatio
     except ConfigurationError as exc:
         if str(exc).startswith("No credentials"):
             logger.error(
-                "No EmpowSec credentials. Set EMPOWSEC_API_KEY to a Company API key (csk_...), or "
+                "No empowsec credentials. Set EMPOWSEC_API_KEY to a Company API key (csk_...), or "
                 "EMPOWSEC_CLIENT_ID and EMPOWSEC_CLIENT_SECRET for an OAuth client. A Company Admin creates them "
                 "on the API page of the company settings."
             )

@@ -7,7 +7,7 @@ after the end of the previous period in every time zone.
 Exit codes for monitoring: `0` complete, `3` collected with warnings (some part failed, or a destination
 conflict), `1` failed, `2` wrong usage. Alert on anything but `0`.
 
-Keep the EmpowSec API key (and destination credentials) in the platform's secret store; every example
+Keep the empowsec API key (and destination credentials) in the platform's secret store; every example
 below does.
 
 ## Linux: cron

@@ -82,7 +82,7 @@ def _blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) -> list[Blo
     period = manifest["period"]
     collected = manifest["collected"]
     blocks: list[Block] = [
-        Heading(1, f"EmpowSec evidence: {period['label']}"),
+        Heading(1, f"empowsec evidence: {period['label']}"),
         Paragraph(
             [
                 f"Period {period['start']} to {period['end']} (UTC). Collected {collected['finished_at']} from "
@@ -143,7 +143,7 @@ def _control_blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) -> 
         Paragraph(
             [
                 "Controls, their status and the evidence types mapped to them come from the compliance packs "
-                "enabled for your company in EmpowSec. Evidence in period counts the linked events that "
+                "enabled for your company in empowsec. Evidence in period counts the linked events that "
                 "occurred within the period."
             ]
         )
@@ -216,7 +216,7 @@ def _governance_blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) 
     if isinstance(report, Mapping):
         blocks.append(Heading(2, "Governance report"))
         blocks.append(
-            Paragraph(["Mail security controls with the framework references the EmpowSec API reports for them."])
+            Paragraph(["Mail security controls with the framework references the empowsec API reports for them."])
         )
         rows: list[list[Cell]] = [
             [
@@ -298,7 +298,7 @@ def _governance_blocks(manifest: Mapping[str, Any], context: Mapping[str, Any]) 
                         "File: ",
                         *_file_parts([str(download.get("file"))]),
                         ". Its SHA-256 matches the X-EmpowSec-Checksum-SHA256 header and the checksum in the "
-                        "export list. The export's 'signed' flag refers to a seal only EmpowSec can check; the "
+                        "export list. The export's 'signed' flag refers to a seal only empowsec can check; the "
                         "checksum is what you can verify.",
                     ]
                 )
@@ -384,7 +384,7 @@ def _html_paragraph(text: str) -> str:
 
 
 def render_html(manifest: Mapping[str, Any], context: Mapping[str, Any]) -> str:
-    title = f"EmpowSec evidence: {manifest['period']['label']}"
+    title = f"empowsec evidence: {manifest['period']['label']}"
     body: list[str] = []
     for block in _blocks(manifest, context):
         if isinstance(block, Heading):

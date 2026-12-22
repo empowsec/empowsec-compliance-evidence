@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# EmpowSec compliance evidence collector. Copyright (c) 2026 EmpowSec Corporation. MIT License.
+# empowsec compliance evidence collector. Copyright (c) 2026 empowsec Corporation. MIT License.
 #
 #   docker build -t empowsec-evidence .
 #   docker run --rm -e EMPOWSEC_API_KEY -v "$PWD/evidence:/data" empowsec-evidence collect --period last-month --output /data
@@ -14,8 +14,8 @@ RUN python -m venv /opt/venv \
 
 FROM python:3.13-slim
 LABEL org.opencontainers.image.title="empowsec-compliance-evidence" \
-      org.opencontainers.image.description="Collect EmpowSec audit evidence on a schedule" \
-      org.opencontainers.image.vendor="EmpowSec Corporation" \
+      org.opencontainers.image.description="Collect empowsec audit evidence on a schedule" \
+      org.opencontainers.image.vendor="empowsec Corporation" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.url="https://empowsec.com" \
       org.opencontainers.image.source="https://github.com/empowsec/empowsec-compliance-evidence"

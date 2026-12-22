@@ -1,4 +1,4 @@
-# /etc/cron.d/empowsec-evidence: collect EmpowSec audit evidence on a schedule.
+# /etc/cron.d/empowsec-evidence: collect empowsec audit evidence on a schedule.
 # Times are the server's local time; the periods themselves are UTC calendar periods.
 #
 # m  h  dom mon       dow user      command

@@ -39,7 +39,7 @@ on its own gives access to **no** site. An administrator then grants it access t
 With a client secret:
 
 1. Microsoft Entra admin center > **App registrations** > **New registration**, name for example
-   `EmpowSec evidence upload`, single tenant, no redirect URI.
+   `empowsec evidence upload`, single tenant, no redirect URI.
 2. **API permissions** > **Add a permission** > **Microsoft Graph** > **Application permissions** >
    `Sites.Selected` > **Add**, then **Grant admin consent**.
 3. **Certificates & secrets** > **New client secret**. Store the value in your secret store.
@@ -74,7 +74,7 @@ With PnP PowerShell:
 
 ```powershell
 Connect-PnPOnline -Url "https://example-admin.sharepoint.com" -Interactive -ClientId "<your PnP app id>"
-Grant-PnPAzureADAppSitePermission -AppId "<application (client) id>" -DisplayName "EmpowSec evidence upload" `
+Grant-PnPAzureADAppSitePermission -AppId "<application (client) id>" -DisplayName "empowsec evidence upload" `
     -Site "https://example.sharepoint.com/sites/Compliance" -Permissions Write
 ```
 
@@ -90,7 +90,7 @@ Content-Type: application/json
 {
   "roles": ["write"],
   "grantedToIdentities": [
-    { "application": { "id": "<application (client) id>", "displayName": "EmpowSec evidence upload" } }
+    { "application": { "id": "<application (client) id>", "displayName": "empowsec evidence upload" } }
   ]
 }
 ```

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Collect one period of EmpowSec evidence and copy it to the destination.
+# Collect one period of empowsec evidence and copy it to the destination.
 #
 # Setup (as root):
 #   useradd --system --create-home --home-dir /var/lib/empowsec-evidence evidence

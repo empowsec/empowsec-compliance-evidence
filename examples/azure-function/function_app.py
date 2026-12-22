@@ -1,4 +1,4 @@
-"""Azure Functions (Python, v2 programming model): collect EmpowSec evidence on a timer and store it in
+"""Azure Functions (Python, v2 programming model): collect empowsec evidence on a timer and store it in
 SharePoint with the function's managed identity (no Graph secret to keep).
 
 App settings:
@@ -35,6 +35,6 @@ def collect_evidence(timer: func.TimerRequest) -> None:
     with tempfile.TemporaryDirectory() as folder:
         code = main(["collect", "--period", period, "--output", folder, "--dest", destination])
     if code == 3:
-        logging.warning("EmpowSec evidence for %s collected with warnings; see the log above.", period)
+        logging.warning("empowsec evidence for %s collected with warnings; see the log above.", period)
     elif code != 0:
-        raise RuntimeError(f"EmpowSec evidence collection for {period} failed (exit code {code}).")
+        raise RuntimeError(f"empowsec evidence collection for {period} failed (exit code {code}).")

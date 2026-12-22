@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Register a monthly and a quarterly scheduled task that collect EmpowSec audit evidence.
+    Register a monthly and a quarterly scheduled task that collect empowsec audit evidence.
 
 .DESCRIPTION
     Run once, as an administrator. Install the tool first:

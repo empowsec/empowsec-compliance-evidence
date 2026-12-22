@@ -3,7 +3,7 @@
 [![CI](https://github.com/empowsec/empowsec-compliance-evidence/actions/workflows/ci.yml/badge.svg)](https://github.com/empowsec/empowsec-compliance-evidence/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/LICENSE)
 
-Audit evidence of your [EmpowSec](https://empowsec.com) security awareness programme, collected on a
+Audit evidence of your [empowsec](https://empowsec.com) security awareness programme, collected on a
 schedule and stored where your auditors look: a file share, SharePoint or OneDrive, Google Drive or an
 S3 bucket.
 
@@ -27,7 +27,7 @@ API documentation: <https://app.empowsec.com/docs>. API description (OpenAPI 3.1
 ## For compliance officers
 
 ISO 27001, SOC 2, NIST CSF, NIS2, cyber insurers and most customer security questionnaires ask the same
-question every year: *show that your people were trained and tested, regularly*. EmpowSec already holds
+question every year: *show that your people were trained and tested, regularly*. empowsec already holds
 the answer. This tool fetches it for a period (a month, a quarter, a year) and files it in a dated folder:
 
 ```text
@@ -36,7 +36,7 @@ EmpowSec/2026-Q4/20270102T061500Z/
   summary.md                 the same as plain text
   reports/                   awareness training and phishing simulation reports (JSON + CSV for Excel)
   governance/                governance report, packs, evidence events, the evidence export file
-  controls/iso27001/A.6.3/   the evidence EmpowSec links to that control, within the period
+  controls/iso27001/A.6.3/   the evidence empowsec links to that control, within the period
   manifest.json              what was collected, from which API address, when, and a fingerprint
   SHA256SUMS                 (SHA-256) of every file, so anyone can check nothing was changed later
 ```
@@ -44,9 +44,9 @@ EmpowSec/2026-Q4/20270102T061500Z/
 What you can tell an auditor:
 
 - **What happened in the period**: training assignments and completion rates, phishing simulations by
-  e-mail, SMS and voice with click and report rates, by department and month, exactly as EmpowSec reports
+  e-mail, SMS and voice with click and report rates, by department and month, exactly as empowsec reports
   them.
-- **How it is mapped**: for each compliance pack enabled in EmpowSec, each control's status and the
+- **How it is mapped**: for each compliance pack enabled in empowsec, each control's status and the
   evidence events linked to it, filed per control.
 - **That it is complete and unchanged**: every file has a SHA-256 fingerprint in `manifest.json`, and the
   manifest records every API request (address, time, result). `empowsec-evidence verify <folder>` or
@@ -60,32 +60,32 @@ folders appear by themselves.
 
 ## Which evidence supports which control
 
-The tool only files what the EmpowSec API returns; it adds no mappings of its own. Control mappings come
-from EmpowSec's compliance packs and are product reporting mappings, not legal advice: agree with your
+The tool only files what the empowsec API returns; it adds no mappings of its own. Control mappings come
+from empowsec's compliance packs and are product reporting mappings, not legal advice: agree with your
 auditor which evidence they accept.
 
 | Evidence (file) | What it shows | Typical use |
 |---|---|---|
 | `reports/training.*` | Training assignments created in the period: assigned, completed, overdue, escalated, completion rate; by trigger, department, month | Security awareness and training controls |
 | `reports/phishing.*`, `reports/phishing-sms.*`, `reports/phishing-voice.*` | Simulation campaigns created in the period: sent, opened, clicked, reported; by campaign, department, month | Evidence that awareness is tested, not only taught |
-| `controls/<pack>/<control>/evidence.*` | For each control of an **enabled** compliance pack: status, last evidence, the event types mapped to it (`mappings`) and the linked evidence events of the period | The mapping EmpowSec maintains, per framework control |
+| `controls/<pack>/<control>/evidence.*` | For each control of an **enabled** compliance pack: status, last evidence, the event types mapped to it (`mappings`) and the linked evidence events of the period | The mapping empowsec maintains, per framework control |
 | `governance/compliance-packs.json`, `compliance-controls.csv` | Every pack and control with status and evidence count | Overview for the auditor |
-| `governance/governance-report.*` | Mail security controls (status, score) with the framework references EmpowSec reports for them, evidence matrix, audit trail of domain and policy changes | E-mail security and monitoring controls |
+| `governance/governance-report.*` | Mail security controls (status, score) with the framework references empowsec reports for them, evidence matrix, audit trail of domain and policy changes | E-mail security and monitoring controls |
 | `governance/evidence-events.*` | Every governance evidence event of the period (privacy-redacted) | Raw evidence behind the controls |
 | `governance/siem-connector-health.*` | Delivery health of SIEM connectors at collection time | Logging and monitoring controls |
-| `governance/empowsec-evidence-export-<id>-<date>.json` | The evidence export EmpowSec created for the period, exactly as downloaded; its SHA-256 was checked against the API's checksum | EmpowSec's own export of the period's evidence events |
+| `governance/empowsec-evidence-export-<id>-<date>.json` | The evidence export empowsec created for the period, exactly as downloaded; its SHA-256 was checked against the API's checksum | empowsec's own export of the period's evidence events |
 | `governance/evidence-export.json` | The export record: request, ID, status, SHA-256 checksum, expiry, and the result of the download check | Ties the export file to the API's checksum |
 | `reports/risk-scores.*` (opt-in) | Human risk score distribution at collection time | Risk management (contains the names and e-mail addresses of the 10 highest scores, so it is off by default) |
 
-At the time of writing EmpowSec offers starter packs for **ISO 27001**, **SOC 2** and **NIST CSF**. Which
+At the time of writing empowsec offers starter packs for **ISO 27001**, **SOC 2** and **NIST CSF**. Which
 packs are enabled for your company is shown in `governance/compliance-packs.json` (`enabled`); if none is,
-ask your EmpowSec contact. The tool picks up whatever packs the API returns, including future ones, and
+ask your empowsec contact. The tool picks up whatever packs the API returns, including future ones, and
 `--all-packs` files the controls of packs that are not enabled too. For frameworks without a pack (for
 example NIS2 or Cyber Essentials), the training and phishing reports are the evidence auditors usually
 ask for.
 
 The governance parts (packs, controls, evidence events, export) need the **Email Security**
-(`mail_security`) capability on your EmpowSec plan. Without it the tool still collects the training and
+(`mail_security`) capability on your empowsec plan. Without it the tool still collects the training and
 phishing reports and says clearly that governance evidence is not available.
 
 ## Install
@@ -110,7 +110,7 @@ For example `"empowsec-compliance-evidence[s3] @ https://..."`. A container imag
 ## Credentials and scopes
 
 The tool uses the **Company API**. A Company Admin creates an API key (`csk_...`) or an OAuth client on
-the **API** page of the company settings in EmpowSec. Give it only these scopes:
+the **API** page of the company settings in empowsec. Give it only these scopes:
 
 | Scope | Needed for |
 |---|---|
@@ -203,7 +203,7 @@ Graph *application* permission `Sites.Selected` and grant admin consent (the app
 site), then grant it `write` on the evidence site only, for example with PnP PowerShell:
 
 ```powershell
-Grant-PnPAzureADAppSitePermission -AppId "<application (client) id>" -DisplayName "EmpowSec evidence" `
+Grant-PnPAzureADAppSitePermission -AppId "<application (client) id>" -DisplayName "empowsec evidence" `
     -Site "https://example.sharepoint.com/sites/Compliance" -Permissions Write
 ```
 
@@ -263,16 +263,16 @@ Once the export is `ready`, the tool downloads its file and computes the SHA-256
 (after any gzip or brotli decoding). It keeps the file only if that matches both the
 `X-EmpowSec-Checksum-SHA256` header of the download and `checksum_sha256` in the export list. On a
 mismatch it stops that part with `CHECKSUM MISMATCH ...`, keeps no file and exits with code 3. The
-export's `metadata.signed` means EmpowSec also seals the file with a key only EmpowSec holds; that seal is
-not part of the download and cannot be checked outside EmpowSec, so the checksum is what you verify. Each
-download appears in EmpowSec's evidence as a `governance.evidence_export_downloaded` event.
+export's `metadata.signed` means empowsec also seals the file with a key only empowsec holds; that seal is
+not part of the download and cannot be checked outside empowsec, so the checksum is what you verify. Each
+download appears in empowsec's evidence as a `governance.evidence_export_downloaded` event.
 
 An export can be downloaded until its `expires_at`; after that the list shows `expired` and the file is
 deleted the following night. Every run creates a new export, so this does not affect scheduled runs.
 
 ## Dates and time zones
 
-All periods are calendar days in **UTC**, the time zone of the EmpowSec API. `2026-11` means
+All periods are calendar days in **UTC**, the time zone of the empowsec API. `2026-11` means
 2026-11-01T00:00:00Z to 2026-11-30T23:59:59Z.
 
 The governance evidence and export endpoints compare their `to` parameter with the time of each event. A
@@ -291,12 +291,12 @@ moment of collection and the manifest says so.
   `Authorization` header.
 - TLS certificate verification is always on; redirects are not followed; every request has a timeout;
   429 and 5xx answers are retried with backoff honouring `Retry-After`.
-- Only read operations are used, plus one write: creating the evidence export in EmpowSec.
+- Only read operations are used, plus one write: creating the evidence export in empowsec.
   [`src/empowsec_evidence/operations.py`](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/src/empowsec_evidence/operations.py) lists every operation.
 - The evidence contains what the API returns: aggregate reports, campaign and department names, and
   governance events in their privacy-redacted form (actors as e-mail hashes). Person names appear only in
   the opt-in `risk-scores` report. Store the evidence with the same care as other audit records.
-- No telemetry: the tool talks to the EmpowSec API and to the destinations you configure, nothing else.
+- No telemetry: the tool talks to the empowsec API and to the destinations you configure, nothing else.
 
 Report security problems privately to support@empowsec.com (see [SECURITY.md](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/SECURITY.md)).
 
@@ -306,13 +306,13 @@ Report security problems privately to support@empowsec.com (see [SECURITY.md](ht
 |---|---|
 | `Set EMPOWSEC_API_KEY ...` | No credential in the environment of the process (scheduled tasks and services do not see your shell's variables) |
 | `rejected the credential (401 UNAUTHORIZED)` | Key revoked or mistyped, OAuth secret wrong, or a Partner API key (`rsk_`) instead of a Company API key (`csk_`) |
-| `403 FORBIDDEN: Missing required scope: ...` | The key lacks a scope; the message lists the scopes of which one is needed. Edit the key's scopes in EmpowSec |
-| `Governance evidence needs the Email Security (mail_security) capability` | The plan has no Email Security: training and phishing evidence is still collected. Use `--governance skip` to silence it, or ask your EmpowSec account manager or partner |
-| `403 API_NOT_INCLUDED` / `ACCOUNT_SUSPENDED` | API access is not in the plan, or the company is suspended: contact EmpowSec |
+| `403 FORBIDDEN: Missing required scope: ...` | The key lacks a scope; the message lists the scopes of which one is needed. Edit the key's scopes in empowsec |
+| `Governance evidence needs the Email Security (mail_security) capability` | The plan has no Email Security: training and phishing evidence is still collected. Use `--governance skip` to silence it, or ask your empowsec account manager or partner |
+| `403 API_NOT_INCLUDED` / `ACCOUNT_SUSPENDED` | API access is not in the plan, or the company is suspended: contact empowsec |
 | `429 TOO_MANY_REQUESTS` | 60 requests a minute per credential. The tool waits and retries; if other integrations share the key, give the tool its own key |
 | `Evidence export ... is still 'pending'` | The export finishes on the server; raise `--export-timeout` or run again later |
-| `ended with status 'failed'` / `'expired'` | Create a new export by running again; contact EmpowSec if it keeps failing |
-| `CHECKSUM MISMATCH for evidence export ...` | The downloaded file does not match the API's checksum; it was not kept. Run again; contact EmpowSec support if it repeats |
+| `ended with status 'failed'` / `'expired'` | Create a new export by running again; contact empowsec if it keeps failing |
+| `CHECKSUM MISMATCH for evidence export ...` | The downloaded file does not match the API's checksum; it was not kept. Run again; contact empowsec support if it repeats |
 | `... is not ready for download` (409 `EXPORT_NOT_READY`) | The export is pending or failed although the list said `ready`; run again later |
 | `... has expired` / `... no longer available` (410 `EXPORT_EXPIRED` / `EXPORT_FILE_UNAVAILABLE`) | The file is gone; run again to create a new export |
 | `a different file already exists` (exit code 3) | The destination holds a file with the same path but other content; it was left unchanged. Check who changed it |
@@ -321,22 +321,22 @@ Report security problems privately to support@empowsec.com (see [SECURITY.md](ht
 | S3 `access denied` | Add `s3:ListBucket` limited to the prefix (S3 answers 403 instead of 404 without it) |
 
 Run with `--verbose` to see every request (without credentials). Questions about your account or data:
-EmpowSec support at <https://empowsec.com>.
+empowsec support at <https://empowsec.com>.
 
 ## Development
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e . --group dev
-pytest --cov          # offline: the EmpowSec API, Microsoft Graph and Google Drive are mocked, S3 is stubbed
+pytest --cov          # offline: the empowsec API, Microsoft Graph and Google Drive are mocked, S3 is stubbed
 ruff check . && ruff format --check . && mypy
 python scripts/update_spec.py --check   # is spec/empowsec-api.yaml current?
 ```
 
-The tests never contact EmpowSec, Microsoft, Google or AWS. `tests/test_parity.py` checks every operation
+The tests never contact empowsec, Microsoft, Google or AWS. `tests/test_parity.py` checks every operation
 the tool uses against the OpenAPI description in `spec/`. See [CONTRIBUTING.md](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/CONTRIBUTING.md).
 
 ## License
 
-MIT, Copyright (c) 2026 EmpowSec Corporation. See [LICENSE](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/LICENSE). Use of the EmpowSec API is governed
-by the EmpowSec Terms of Service.
+MIT, Copyright (c) 2026 empowsec Corporation. See [LICENSE](https://github.com/empowsec/empowsec-compliance-evidence/blob/main/LICENSE). Use of the empowsec API is governed
+by the empowsec Terms of Service.

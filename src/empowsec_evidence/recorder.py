@@ -44,7 +44,7 @@ def safe_url(url: httpx.URL) -> str:
 
 
 class RequestRecorder:
-    """Collects an :class:`ApiCall` for every response the EmpowSec client receives."""
+    """Collects an :class:`ApiCall` for every response the empowsec client receives."""
 
     def __init__(self) -> None:
         self.calls: list[ApiCall] = []

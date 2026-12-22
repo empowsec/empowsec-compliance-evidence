@@ -74,9 +74,9 @@ CONTROL_EVIDENCE_LIMIT = 250
 EVIDENCE_PAGE_LIMIT = 250
 """The largest ``limit`` of the governance evidence endpoint."""
 GOVERNANCE_CAPABILITY_MESSAGE = (
-    "Governance evidence needs the Email Security (mail_security) capability on your EmpowSec plan "
+    "Governance evidence needs the Email Security (mail_security) capability on your empowsec plan "
     "(API answer: {detail}). Training and phishing reports are collected "
-    "without it; ask your EmpowSec account manager or partner to add Email Security to include "
+    "without it; ask your empowsec account manager or partner to add Email Security to include "
     "compliance packs, control evidence and evidence exports."
 )
 
@@ -239,7 +239,7 @@ class Collector:
                 yield
         except AuthenticationError as exc:
             raise CollectionError(
-                "The EmpowSec API rejected the credential (401 UNAUTHORIZED). Check EMPOWSEC_API_KEY, or "
+                "The empowsec API rejected the credential (401 UNAUTHORIZED). Check EMPOWSEC_API_KEY, or "
                 "EMPOWSEC_CLIENT_ID and EMPOWSEC_CLIENT_SECRET: the key may be revoked, expired or for the "
                 f"Partner API instead of the Company API. {describe_api_error(exc)}"
             ) from exc
@@ -257,7 +257,7 @@ class Collector:
         except APIError as exc:
             raise _SectionError(describe_api_error(exc)) from exc
         except APIConnectionError as exc:
-            raise CollectionError(f"Could not reach the EmpowSec API: {exc}") from exc
+            raise CollectionError(f"Could not reach the empowsec API: {exc}") from exc
 
     @contextmanager
     def _section(self, name: str) -> Iterator[SectionResult]:
@@ -698,7 +698,7 @@ class Collector:
                 f"CHECKSUM MISMATCH for evidence export {export_id}: the downloaded file has SHA-256 "
                 f"{check.sha256}, but the {CHECKSUM_HEADER} header says {check.header_checksum or '-'} "
                 f"and the export list says {check.listed_checksum or '-'}. The file was not kept. Run again; if it "
-                "happens again, contact EmpowSec support."
+                "happens again, contact empowsec support."
             )
             logger.error("%s", message)
             return {**result, "status": "checksum_mismatch", "error": message}, _SectionError(message)
@@ -753,7 +753,7 @@ class Collector:
                 "Training and phishing reports cover campaigns and assignments created in the period.",
                 "Governance evidence and exports are requested up to an explicit moment (for example "
                 "2026-12-31T23:59:59+00:00), so the last day of the period is included.",
-                "Control status, framework references and evidence mappings are as returned by the EmpowSec "
+                "Control status, framework references and evidence mappings are as returned by the empowsec "
                 "API; they are product reporting mappings, not legal advice.",
             ],
         }
